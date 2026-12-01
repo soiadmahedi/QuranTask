@@ -96,3 +96,19 @@ tasks.withType<AbstractJPackageTask>().configureEach {
         }
     }
 }
+
+val packagePortableZip = tasks.register<Zip>("packagePortableZip") {
+    dependsOn("createDistributable")
+    val appVersion = compose.desktop.application.nativeDistributions.packageVersion ?: "1.0.0"
+    from(layout.buildDirectory.dir("compose/binaries/main/app")) {
+        include("Quran Task/**")
+    }
+    archiveFileName.set("Quran-Task-$appVersion-windows-portable.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("compose/binaries/main/zip"))
+}
+
+tasks.register("packageAllWindows") {
+    group = "compose desktop"
+    description = "Build Windows MSI, EXE, and Portable ZIP distributions"
+    dependsOn("packageMsi", "packageExe", packagePortableZip)
+}
