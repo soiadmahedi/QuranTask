@@ -31,6 +31,10 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+
+    base {
+        archivesName.set("QuranTask-v${defaultConfig.versionName}")
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
