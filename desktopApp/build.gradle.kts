@@ -46,54 +46,72 @@ compose.desktop {
     }
 }
 
-tasks.withType<AbstractJPackageTask>().configureEach {
-    if (name == "packageMsi" || name == "packageExe") {
-        val wixResourcesDir = project.file("wix-resources")
-        inputs.dir(wixResourcesDir)
-        dependsOn("createDistributable")
-        val isMsi = name == "packageMsi"
-        doLast {
-            val buildDir = project.layout.buildDirectory.get().asFile
-            val appImageDir = buildDir.resolve("compose/binaries/main/app/Quran Task")
-            val typeStr = if (isMsi) "msi" else "exe"
-            val destDir = buildDir.resolve("compose/binaries/main/$typeStr")
-            destDir.mkdirs()
-            destDir.listFiles()?.forEach { it.delete() }
+fun configureCustomWixPackaging(
+    project: Project,
+    typeStr: String,
+    destDir: File,
+) {
+    val buildDir = project.layout.buildDirectory.get().asFile
+    val wixResourcesDir = project.file("wix-resources")
+    val appImageDir = buildDir.resolve("compose/binaries/main/app/Quran Task")
+    destDir.mkdirs()
 
-            val resolvedWixDir = buildDir.resolve("compose/tmp/wix-custom")
-            resolvedWixDir.mkdirs()
-            val resolvedMainWxs = wixResourcesDir.resolve("main.wxs").readText()
-                .replace("__WIX_DIR__", wixResourcesDir.absolutePath)
-            resolvedWixDir.resolve("main.wxs").writeText(resolvedMainWxs)
+    val resolvedWixDir = buildDir.resolve("compose/tmp/wix-custom")
+    resolvedWixDir.mkdirs()
+    val resolvedMainWxs = wixResourcesDir.resolve("main.wxs").readText()
+        .replace("__WIX_DIR__", wixResourcesDir.absolutePath)
+    resolvedWixDir.resolve("main.wxs").writeText(resolvedMainWxs)
 
-            val jpackageExe = File(System.getProperty("java.home"), "bin/jpackage.exe")
-            val wixDir = rootProject.layout.buildDirectory.dir("wix311").get().asFile
-            val cmd = listOf(
-                jpackageExe.absolutePath,
-                "--type", typeStr,
-                "--app-image", appImageDir.absolutePath,
-                "--resource-dir", resolvedWixDir.absolutePath,
-                "--dest", destDir.absolutePath,
-                "--name", "Quran Task",
-                "--app-version", "1.0.0",
-                "--vendor", "Soiad Mahedi",
-                "--description", "Offline Noble Quran Reader & Reading Task Tracker",
-                "--icon", project.file("src/main/resources/icons/icon.ico").absolutePath,
-                "--win-dir-chooser",
-                "--win-per-user-install",
-                "--win-shortcut",
-                "--win-menu",
-                "--win-menu-group", "Quran Task",
-                "--win-upgrade-uuid", "9f4d7b2a-3c81-4e6a-9a15-8b2d4c7e1026",
-            )
-            val pb = ProcessBuilder(cmd).inheritIO()
-            val env = pb.environment()
-            env["PATH"] = "${wixDir.absolutePath};${env["PATH"].orEmpty()}"
-            val exit = pb.start().waitFor()
-            if (exit != 0) {
-                error("jpackage failed with exit code $exit for $name")
-            }
-        }
+    val jpackageExe = File(System.getProperty("java.home"), "bin/jpackage.exe")
+    val wixDir = project.rootProject.layout.buildDirectory.dir("wix311").get().asFile
+    val cmd = listOf(
+        jpackageExe.absolutePath,
+        "--type", typeStr,
+        "--app-image", appImageDir.absolutePath,
+        "--resource-dir", resolvedWixDir.absolutePath,
+        "--dest", destDir.absolutePath,
+        "--name", "Quran Task",
+        "--app-version", "1.0.0",
+        "--vendor", "Soiad Mahedi",
+        "--description", "Offline Noble Quran Reader & Reading Task Tracker",
+        "--icon", project.file("src/main/resources/icons/icon.ico").absolutePath,
+        "--win-dir-chooser",
+        "--win-per-user-install",
+        "--win-shortcut",
+        "--win-menu",
+        "--win-menu-group", "Quran Task",
+        "--win-upgrade-uuid", "9f4d7b2a-3c81-4e6a-9a15-8b2d4c7e1026",
+    )
+    val pb = ProcessBuilder(cmd).inheritIO()
+    val env = pb.environment()
+    env["PATH"] = "${wixDir.absolutePath};${env["PATH"].orEmpty()}"
+    val exit = pb.start().waitFor()
+    if (exit != 0) {
+        error("jpackage failed with exit code $exit for $typeStr")
+    }
+}
+
+val releaseOutDir = layout.buildDirectory.dir("windows-release")
+
+val packageCustomMsi = tasks.register("packageCustomMsi") {
+    group = "compose desktop"
+    dependsOn("createDistributable", ":unzipWix")
+    inputs.dir(project.file("wix-resources"))
+    doLast {
+        val outDir = releaseOutDir.get().asFile
+        outDir.resolve("Quran Task-1.0.0.msi").delete()
+        configureCustomWixPackaging(project, "msi", outDir)
+    }
+}
+
+val packageCustomExe = tasks.register("packageCustomExe") {
+    group = "compose desktop"
+    dependsOn("createDistributable", ":unzipWix")
+    inputs.dir(project.file("wix-resources"))
+    doLast {
+        val outDir = releaseOutDir.get().asFile
+        outDir.resolve("Quran Task-1.0.0.exe").delete()
+        configureCustomWixPackaging(project, "exe", outDir)
     }
 }
 
@@ -104,11 +122,11 @@ val packagePortableZip = tasks.register<Zip>("packagePortableZip") {
         include("Quran Task/**")
     }
     archiveFileName.set("Quran-Task-$appVersion-windows-portable.zip")
-    destinationDirectory.set(layout.buildDirectory.dir("compose/binaries/main/zip"))
+    destinationDirectory.set(releaseOutDir)
 }
 
 tasks.register("packageAllWindows") {
     group = "compose desktop"
     description = "Build Windows MSI, EXE, and Portable ZIP distributions"
-    dependsOn("packageMsi", "packageExe", packagePortableZip)
+    dependsOn(packageCustomMsi, packageCustomExe, packagePortableZip)
 }
