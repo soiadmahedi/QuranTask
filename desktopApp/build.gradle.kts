@@ -21,12 +21,18 @@ compose.desktop {
         mainClass = "com.soiadmahedi.qurantask.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
-            packageName = "com.soiadmahedi.qurantask"
+            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
+            packageName = "Quran Task"
             packageVersion = "1.0.0"
-            description = "Quran Task"
+            description = "Offline Noble Quran Reader & Reading Task Tracker"
+            vendor = "Soiad Mahedi"
 
             windows {
+                menuGroup = "Quran Task"
+                shortcut = true
+                dirChooser = true
+                perUserInstall = true
+                upgradeUuid = "9f4d7b2a-3c81-4e6a-9a15-8b2d4c7e1026"
                 iconFile.set(project.file("src/main/resources/icons/icon.ico"))
             }
             macOS {
