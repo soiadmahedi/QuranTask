@@ -36,6 +36,19 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    val isBuildingBundle = gradle.startParameter.taskNames.any {
+        it.contains("bundle", ignoreCase = true)
+    }
+
+    splits {
+        abi {
+            isEnable = !isBuildingBundle
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86_64", "x86")
+            isUniversalApk = true
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
