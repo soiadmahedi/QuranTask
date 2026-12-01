@@ -1,0 +1,30 @@
+name: Feature Request
+description: Suggest an improvement or new feature for QuranTask
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Need
+      description: Describe the reading workflow gap or challenge this feature solves.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working across screens or settings.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Surah / Para / Page Reader
+        - Task Tracking & Progress Reports
+        - Offline Search & Navigation
+        - Tajweed / Tafsir / Word-by-Word
+        - Localization & Accessibility
+        - Other
