@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask
 
 plugins {
     alias(libs.plugins.kotlinJvm)
@@ -40,6 +41,57 @@ compose.desktop {
             }
             linux {
                 iconFile.set(project.file("src/main/resources/icons/icon.png"))
+            }
+        }
+    }
+}
+
+tasks.withType<AbstractJPackageTask>().configureEach {
+    if (name == "packageMsi" || name == "packageExe") {
+        val wixResourcesDir = project.file("wix-resources")
+        inputs.dir(wixResourcesDir)
+        dependsOn("createDistributable")
+        val isMsi = name == "packageMsi"
+        doLast {
+            val buildDir = project.layout.buildDirectory.get().asFile
+            val appImageDir = buildDir.resolve("compose/binaries/main/app/Quran Task")
+            val typeStr = if (isMsi) "msi" else "exe"
+            val destDir = buildDir.resolve("compose/binaries/main/$typeStr")
+            destDir.mkdirs()
+            destDir.listFiles()?.forEach { it.delete() }
+
+            val resolvedWixDir = buildDir.resolve("compose/tmp/wix-custom")
+            resolvedWixDir.mkdirs()
+            val resolvedMainWxs = wixResourcesDir.resolve("main.wxs").readText()
+                .replace("__WIX_DIR__", wixResourcesDir.absolutePath)
+            resolvedWixDir.resolve("main.wxs").writeText(resolvedMainWxs)
+
+            val jpackageExe = File(System.getProperty("java.home"), "bin/jpackage.exe")
+            val wixDir = rootProject.layout.buildDirectory.dir("wix311").get().asFile
+            val cmd = listOf(
+                jpackageExe.absolutePath,
+                "--type", typeStr,
+                "--app-image", appImageDir.absolutePath,
+                "--resource-dir", resolvedWixDir.absolutePath,
+                "--dest", destDir.absolutePath,
+                "--name", "Quran Task",
+                "--app-version", "1.0.0",
+                "--vendor", "Soiad Mahedi",
+                "--description", "Offline Noble Quran Reader & Reading Task Tracker",
+                "--icon", project.file("src/main/resources/icons/icon.ico").absolutePath,
+                "--win-dir-chooser",
+                "--win-per-user-install",
+                "--win-shortcut",
+                "--win-menu",
+                "--win-menu-group", "Quran Task",
+                "--win-upgrade-uuid", "9f4d7b2a-3c81-4e6a-9a15-8b2d4c7e1026",
+            )
+            val pb = ProcessBuilder(cmd).inheritIO()
+            val env = pb.environment()
+            env["PATH"] = "${wixDir.absolutePath};${env["PATH"].orEmpty()}"
+            val exit = pb.start().waitFor()
+            if (exit != 0) {
+                error("jpackage failed with exit code $exit for $name")
             }
         }
     }
